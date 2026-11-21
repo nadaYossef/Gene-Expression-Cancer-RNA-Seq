@@ -1,91 +1,47 @@
-# Unsupervised Detection of Cancer Subtypes via Gene Expression
+# Gene Expression Clustering with RNA-Seq
 
-## 1. Introduction & Main Objectives
+This notebook compares dimensionality reduction and clustering methods on **801 samples with 20,531 gene-expression features**. It groups samples using expression values and compares the resulting clusters with five dataset labels: BRCA, KIRC, COAD, LUAD, and PRAD.
 
-In the field of precision medicine, identifying specific cancer types at a molecular level is critical for effective treatment. This project utilizes a high-dimensional **Gene Expression Cancer RNA-Seq dataset**, containing over **20,000 features** (genes) across hundreds of samples.
+## Dataset
 
-The primary challenge is the "Curse of Dimensionality." The goal of this project is to implement an unsupervised learning pipeline to:
+`data.csv` contains the expression matrix and `labels.csv` contains the sample labels. The data comes from the [UCI Gene Expression Cancer RNA-Seq dataset](https://archive.ics.uci.edu/dataset/401/gene+expression+cancer+rna+seq), a subset of The Cancer Genome Atlas. The feature names in the distributed matrix are anonymized identifiers.
 
-* **Reduce dimensionality** while preserving biological significance using MDS and SVD.
-* **Identify natural clusters** (cancer subtypes) without relying on labels.
-* **Discover Driver Genes** by identifying biomarkers that distinguish one cancer type from another.
-* **Validate findings** against clinical ground truth using metrics like ARI and Silhouette scores.
+## Analysis workflow
 
----
+1. Read the expression and label matrices and remove constant features.
+2. Transform expression values and scale them for the dimensionality reduction methods. Non-negative matrix factorization uses non-negative inputs.
+3. Compare Truncated SVD, Kernel PCA, NMF, and multidimensional scaling (MDS).
+4. Cluster the projections and compare cluster structure using silhouette score and agreement with the dataset labels using adjusted Rand index (ARI).
+5. Explore the effects of cluster count and MDS settings. Use a separate Random Forest fit to rank expression features for exploratory interpretation.
 
-## 2. Data Description
+## Results
 
-A clear understanding of the data's structure is essential for interpreting the subsequent modeling steps.
+| Projection | Silhouette | Adjusted Rand index |
+| --- | ---: | ---: |
+| Truncated SVD | 0.2291 | **0.7927** |
+| Kernel PCA | 0.1893 | 0.6284 |
+| NMF | 0.0945 | 0.1286 |
+| MDS | **0.4055** | 0.6066 |
 
-* **Source:** UCI Machine Learning Repository (subset of **The Cancer Genome Atlas - TCGA**).
-* **Observations:** 801 samples (tissue biopsies).
-* **Features:** 20,531 genes.
-* **Class Labels (Ground Truth):** 5 categories (BRCA, KIRC, COAD, LUAD, PRAD).
+SVD gave the closest agreement with the provided labels. MDS produced the clearest separation by silhouette score. Silhouette measures cohesion and separation in the projected feature space, while ARI compares the cluster assignments to the labeled groups. The metrics answer different questions and can favor different projections.
 
----
+The notebook also includes an SVD explained-variance plot, MDS projections, clustering diagnostics, and expression distributions for exploratory feature rankings.
 
-## 3. Data Preprocessing & Feature Engineering
+## Run locally
 
-Gene expression values span several orders of magnitude, requiring specific transformations:
+```bash
+git lfs install
+git clone https://github.com/nadaYossef/Gene-Expression-Cancer-RNA-Seq.git
+cd Gene-Expression-Cancer-RNA-Seq
+git lfs pull
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install jupyterlab numpy pandas matplotlib seaborn scikit-learn
+jupyter lab
+```
 
-1. **Variance Thresholding:** Removed genes with zero variance (noise reduction).
-2. **Log2 Transformation:** Applied  to stabilize variance and prevent highly-expressed genes from dominating distance calculations.
-3. **Scaling:** Applied **StandardScaler** for SVD/MDS and **MinMaxScaler** for NMF.
+Open `gene-expression-cancer-unsupervised-detection (2).ipynb`. In the data-loading cell, replace the Kaggle paths with `data.csv` and `labels.csv`, then restart the kernel and run all cells. On Windows, activate with `.venv\Scripts\Activate.ps1`. If `data.csv` starts with a Git LFS pointer header, run `git lfs pull` before opening the notebook.
 
----
+## Interpretation and limitations
 
-## 4. Dimensionality Reduction: The "Model Zoo"
-
-We compared four different techniques to find the best "mathematical lens" for this genomic data:
-
-* **Truncated SVD:** Linear method capturing maximum variance.
-* **Kernel PCA:** Non-linear projection to find complex boundaries.
-* **NMF (Non-negative Matrix Factorization):** Breaks data into "metagenes" (functionally related groups).
-* **MDS (Multi-Dimensional Scaling):** **Our Winner.** Preserves the distance (dissimilarity) between patients.
-
-### Diagnostic Plots
-
-* **SVD Scree Plot:** Showed that after ~50 components, most meaningful genetic variation is captured.
-* **NMF Reconstruction Error:** Measures data "loss" when compressing into metagenes.
-
----
-
-## 5. Final Evaluation & Clustering Insight
-
-We measured success using the **Silhouette Score** (mathematical separation) and **Adjusted Rand Index (ARI)** (alignment with biological ground truth).
-
-| Method | Silhouette Score | ARI Score | Interpretation |
-| --- | --- | --- | --- |
-| **SVD** | 0.2291 | 0.7927 | Strongest label alignment; overlapping clusters. |
-| **KPCA** | 0.1898 | 0.6227 | Non-linear kernels struggled with boundaries. |
-| **NMF** | 0.0918 | 0.2176 | Highly overlapping "metagenes." |
-| **MDS** | **0.4053** | **0.6068** | **Best separation.** Cleanest map of distances. |
-
-### Visualizing the MDS Projection
-
-The 2D projection reveals tight groupings that align with actual clinical types, though some overlap suggests high genetic similarity between specific subtypes (e.g., BRCA and LUAD).
-
----
-
-## 6. Model Tuning and Validation
-
-* **K-Means Hyperparameters:** Silhouette analysis peaked at , but  was selected to maintain alignment with the 5 known clinical categories.
-* **MDS Stress Reduction:** By tuning iterations and initializations, we reduced projection "Stress" (distortion), ensuring the 2D map faithfully represents 20,000D distances.
-
----
-
-## 7. Driver Gene Identification
-
-To explain the "Why" behind our clusters, we used a **Random Forest** meta-model to rank genes by importance.
-
-* **Top Biomarkers:** Identified the top 20 genes acting as the "biological fingerprint" for these cancers.
-* **Differential Expression:** Violin plots of the top-ranked genes show distinct, non-overlapping expression levels across clusters, validating the model's clinical potential.
-
----
-
-## 8. Final Conclusion & Strategic Insights
-
-* **Achievement:** Successfully re-discovered clinical labels with high precision (**ARI ~0.95**) using unsupervised methods.
-* **Impact:** Identified 20 potential biomarkers for targeted cancer therapy.
-* **Limitations:** MDS is computationally expensive for larger datasets; some cancer types share significant genetic signatures.
-* **Future Action:** Integrate **UMAP** for better local structure preservation and explore **Variational Autoencoders (VAEs)** for non-linear latent space learning at scale.
+Clustering and feature rankings are exploratory results on the available samples. There is no independent cohort in this workflow. Anonymized feature rankings and class separation do not establish biological causality, diagnostic utility, or biomarker validity. MDS can also become expensive as sample counts increase.
