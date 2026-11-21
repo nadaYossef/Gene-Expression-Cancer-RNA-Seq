@@ -16,6 +16,8 @@ This notebook compares dimensionality reduction and clustering methods on **801 
 
 ## Results
 
+![Clustering scores by projection](clustering-comparison.svg)
+
 | Projection | Silhouette | Adjusted Rand index |
 | --- | ---: | ---: |
 | Truncated SVD | 0.2291 | **0.7927** |
